@@ -17,7 +17,28 @@ jobs:
               rm -rf project-1 project-1.zip
             fi
           fi
-          ls -la
+
+      - name: Apply custom icon
+        run: |
+          ICONZIP=""
+          for f in *.zip; do
+            if [ "$f" != "project-1.zip" ]; then ICONZIP="$f"; break; fi
+          done
+          if [ -n "$ICONZIP" ]; then
+            mkdir -p _icon
+            unzip -q -o "$ICONZIP" -d _icon
+            SRC=$(find _icon -type d -name "mipmap-*" | head -1 | xargs dirname)
+            if [ -n "$SRC" ]; then
+              find app/src/main/res -maxdepth 1 -type d -name "mipmap-*" -exec rm -rf {} +
+              cp -r "$SRC"/mipmap-* app/src/main/res/
+            fi
+            if ! find app/src/main/res -name "ic_launcher_round.png" | grep -q .; then
+              sed -i '/android:roundIcon=/d' app/src/main/AndroidManifest.xml
+            fi
+            rm -rf _icon
+            echo "--- res after icon patch ---"
+            ls -la app/src/main/res/
+          fi
 
       - uses: actions/setup-java@v4
         with:
