@@ -18,6 +18,24 @@ jobs:
             fi
           fi
 
+      - name: Patch Kotlin sources
+        run: |
+          DEST=app/src/main/java/com/example/assistant
+          if [ -d "$DEST" ]; then
+            for f in Prefs.kt AiRepository.kt ChatEngine.kt SettingsActivity.kt MainActivity.kt; do
+              if [ -f "$f" ]; then
+                cp "$f" "$DEST/"
+                echo "Copied $f"
+              else
+                echo "WARNING: $f not found in repo root"
+              fi
+            done
+          else
+            echo "ERROR: $DEST not found"
+            find app/src/main/java -type d
+            exit 1
+          fi
+
       - name: Apply custom icon
         run: |
           ICONZIP=""
@@ -27,17 +45,26 @@ jobs:
           if [ -n "$ICONZIP" ]; then
             mkdir -p _icon
             unzip -q -o "$ICONZIP" -d _icon
-            SRC=$(find _icon -type d -name "mipmap-*" | head -1 | xargs dirname)
+            SRC=$(find _icon -type d -name "mipmap-hdpi" -exec dirname {} \; | head -1)
             if [ -n "$SRC" ]; then
               find app/src/main/res -maxdepth 1 -type d -name "mipmap-*" -exec rm -rf {} +
-              cp -r "$SRC"/mipmap-* app/src/main/res/
-            fi
-            if ! find app/src/main/res -name "ic_launcher_round.png" | grep -q .; then
-              sed -i '/android:roundIcon=/d' app/src/main/AndroidManifest.xml
+              for d in mipmap-hdpi mipmap-mdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+                if [ -d "$SRC/$d" ]; then
+                  cp -r "$SRC/$d" app/src/main/res/
+                fi
+              done
             fi
             rm -rf _icon
-            echo "--- res after icon patch ---"
-            ls -la app/src/main/res/
+          fi
+
+      - name: Patch AndroidManifest for icon
+        run: |
+          MAN=app/src/main/AndroidManifest.xml
+          if [ -f "$MAN" ]; then
+            sed -i 's/android:icon="[^"]*"/android:icon="@mipmap\/ic_launcher"/g' "$MAN"
+            sed -i '/android:roundIcon=/d' "$MAN"
+            echo "--- manifest icon lines ---"
+            grep -n "icon" "$MAN" || true
           fi
 
       - uses: actions/setup-java@v4
